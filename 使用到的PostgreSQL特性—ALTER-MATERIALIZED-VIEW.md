@@ -1,3 +1,4 @@
+[PostgreSQL 9.3物化视图使用](http://my.oschina.net/Kenyon/blog/161001)     
 ALTER MATERIALIZED VIEW
 Name
 ALTER MATERIALIZED VIEW -- change the definition of a materialized view
