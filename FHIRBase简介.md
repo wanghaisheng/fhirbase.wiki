@@ -12,40 +12,25 @@ FHIRBase是用于存储和检索[FHIR 资源](http://www.hl7.org/implement/stand
 在SQL的世界里，通常是使用`INSERT`来插入数据，`DELETE`来删除数据，`UPDATE`来更新数据。FHIRBase中采用了较为少用的一种方式-强制要求大家使用[存储过程](http://en.wikipedia.org/wiki/Stored_procedure)来组织管理数据。主要是为了能够实现一些FHIR特有的函数操作，诸如[search查询](http://www.hl7.org/implement/standards/fhir/search.html) 和
 [versioning版本控制](http://www.hl7.org/implement/standards/fhir/http.html#vread))          
 
-There are some exceptions from this rule in data retrieval cases. For
-example you can `SELECT ... FROM resource` to search for specific
-resource or set of resources. But when you create, delete or modify
-something, you have to use corresponding stored procedures
-(hereinafter, we'll refer them as SP).
+在数据检索时也有一些例外.比如你可以通过  `SELECT ... FROM resource`来查询某个资源或某些资源。但当你想要新增、删除或修改时，就不得不使用我们所提到的存储过程
 
-## Types
+## 数据类型
 
-SQL has strict type checking, so SP's arguments and return values are
-typed. When describing SP, we will put type of every argument in
-parens. For example, if argument `cfg` has `jsonb` type, we'll write:
+SQL对数据类型进行严格的校验，因此，存储过程的参数和返回值都是指定了数据类型的。当我们描述存储过程时，参数和数据类型是成对出现的。比如参数`cfg` 的数据类型为 `jsonb`，写成:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置数据</dd>
 </dl>
-
-You can take a look at
-[overview of standard PostgreSQL types](http://www.postgresql.org/docs/9.4/static/datatype.html#DATATYPE-TABLE).
+在这里可以查看完整的
+[PostgreSQL数据类型概述](http://www.postgresql.org/docs/9.4/static/datatype.html#DATATYPE-TABLE).
 
 ## JSON and XML
 
-FHIR standard
-[allows](http://www.hl7.org/implement/standards/fhir/formats.html) to
-use two formats for data exchange: XML and JSON. They are
-interchangeable, what means any XML representation of FHIR resource
-can be unambiguously transformed into equivalent JSON
-representation. FHIRBase team
-[has released a XSL 2.0 stylesheet](https://github.com/fhirbase/fhir-xml2json)
-for such purpose.
-
-Considering interchangeability of XML and JSON FHIRBase team decided
-to discard XML format support and use JSON as only format. There are
-several advantages of such decision:
+FHIR 标准[允许](http://www.hl7.org/implement/standards/fhir/formats.html) 使用XML和JSON两种数据交换格式。
+二者是可以互相转换的，也就意味着XML格式的FHIR资源可以无歧义的转换成JSON的表达格式。 FHIRBase的团队
+[发布了一个XSL 2.0 转换文件](https://github.com/fhirbase/fhir-xml2json)供此之用。
+鉴于XML 与 JSON 可以互相转换， FHIRBase 团队决定放弃对XML格式的支持，只支持JSON一种格式。这样做有如下优点:
 
 * PostgreSQL has native support for JSON data type which means fast
   queries and efficient storage;
