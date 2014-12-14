@@ -1,35 +1,16 @@
 # FHIRBase Introduction
 
-FHIRBase is a PostgreSQL extension for storing and retrieving
-[FHIR resources](http://www.hl7.org/implement/standards/fhir/resources.html). You
-can interact with FHIRBase using any PostgreSQL client. We advise you
-to start with [pgAdmin](http://www.pgadmin.org/), because it has
-easy-to-use graphical interface. However,
-[other options](https://wiki.postgresql.org/wiki/Community_Guide_to_PostgreSQL_GUI_Tools)
-are available.
+FHIRBase是用于存储和检索[FHIR 资源](http://www.hl7.org/implement/standards/fhir/resources.html)的对PostgreSQL的扩展。你可以通过任意的PostgreSQL客户端与FHIRBase进行交互操作。推荐大家使用[pgAdmin](http://www.pgadmin.org/).当然也可以选择
+诸如[其他工具](https://wiki.postgresql.org/wiki/Community_Guide_to_PostgreSQL_GUI_Tools)。
 
-[SQL](https://en.wikipedia.org/wiki/SQL) is the language in which you
-"talk" to FHIRBase. If you don't have at least basic knowledge of SQL,
-we strongly advise to read some books or tutorials on the Web in the
-first place.
+通过[SQL](https://en.wikipedia.org/wiki/SQL)语言能够操作FHIRBase. 如果你不了解基本的SQL知识，请移步一些书籍或教程。
 
-We assume that you have successfully
-[installed FHIRBase](https://github.com/fhirbase/fhirplace#installation)
-using Vagrant and already configured connection parameters in your
-PostgreSQL client.
+这里假设我们已经成功安装好了FHIRBase，也配置好了PostgreSQL客户端。
+[FHIRBase安装指令](https://github.com/fhirbase/fhirplace#installation)
 
-## Stored Procedures as primary API
-
-In SQL world it's conventional to insert data with `INSERT` statement,
-delete it with `DELETE`, update with `UPDATE` and so on. FHIRBase uses
-less common approach - it forces you to use
-[stored procedures](http://en.wikipedia.org/wiki/Stored_procedure) for
-data manipulation. Reason for this is that FHIRBase needs to perform
-additional actions on data changes in order to keep FHIR-specific
-functionality (such as
-[search](http://www.hl7.org/implement/standards/fhir/search.html) and
-[versioning](http://www.hl7.org/implement/standards/fhir/http.html#vread))
-working.
+## 使用存储过程作为主要的API
+在SQL的世界里，通常是使用`INSERT`来插入数据，`DELETE`来删除数据，`UPDATE`来更新数据。FHIRBase中采用了较为少用的一种方式-强制要求大家使用[存储过程](http://en.wikipedia.org/wiki/Stored_procedure)来组织管理数据。主要是为了能够实现一些FHIR特有的函数操作，诸如[search查询](http://www.hl7.org/implement/standards/fhir/search.html) 和
+[versioning版本控制](http://www.hl7.org/implement/standards/fhir/http.html#vread))          
 
 There are some exceptions from this rule in data retrieval cases. For
 example you can `SELECT ... FROM resource` to search for specific
