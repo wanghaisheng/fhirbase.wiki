@@ -32,24 +32,17 @@ FHIR 标准[允许](http://www.hl7.org/implement/standards/fhir/formats.html) �
 [发布了一个XSL 2.0 转换文件](https://github.com/fhirbase/fhir-xml2json)供此之用。
 鉴于XML 与 JSON 可以互相转换， FHIRBase 团队决定放弃对XML格式的支持，只支持JSON一种格式。这样做有如下优点:
 
-* PostgreSQL has native support for JSON data type which means fast
-  queries and efficient storage;
-* JSON is native and preferred format for Web Services/APIs nowadays;
-* If you need an XML representation of a resource, you can always get
-  it from JSON in your application's code.
+* PostgreSQL本身就支持JSON数据格式，更快的查询速度和更高的存储效率;
+* JSON是现如今的Web Services/APIs 流行的格式;
+* 如果需要的话，可以在应用层将JSON转换成XML
+
 
 ## Passing JSON to a SP
 
-When SP's argument has type `jsonb`, that means you have to pass some
-JSON as a value. To do this, you need to represent JSON as
-single-line PostgreSQL string. You can do this in many ways, for
-example, using a
-[online JSON formatter](http://jsonviewer.stack.hu/). Copy-paste your
-JSON into this tool, cick "Remove white space" button and copy-paste
-result back to editor.
+当存储过程的某个参数为`jsonb`类型时, 也就是说该参数的值为JSON格式。这时候，就需要将JSON转换成单行的PostgreSQL字符串。可以有多种方法实现这个目的, 比如，使用
+[在线 JSON 格式化工具](http://jsonviewer.stack.hu/). 将你的JSON数据复制到该工具中，点击 "移除空格" 即可。
+另外在SQL查询中使用JSON需要对引号进行转义处理。PostgreSQL中字符串是用单引号的，比如
 
-Another thing we need to do before using JSON in SQL query is quote
-escaping. Strings in PostgreSQL are enclosed in single quotes. Example:
 
 ```sql
 SELECT 'this is a string';
@@ -60,7 +53,7 @@ SELECT 'this is a string';
 (1 row)
 ```
 
-If you have single quote in your string, you have to **double** it:
+如果字符串中包含了单引号，必须先转为 **双引号** :
 
 ```sql
 SELECT 'I''m a string with single quote!';
@@ -71,11 +64,10 @@ SELECT 'I''m a string with single quote!';
 (1 row)
 ```
 
-So if your JSON contains single quotes, Find and Replace them with two
-single quotes in any text editor.
+因此如果你得JSON数据中包含单引号的话，在任意文本编辑器中全部将其替换成双引号。.
 
-Finally, get your JSON, surround it with single quotes, and append
-`::jsonb` after closing quote. That's how you pass JSON to PostgreSQL.
+最后拿到的JSON, 只需要用单引号引起来，后面加上
+`::jsonb`即可. 在PostgreSQL.中要使用JSON数据的话就得这么操作。
 
 ```sql
 SELECT '{"foo": "i''m a string from JSON"}'::jsonb;
@@ -85,37 +77,33 @@ SELECT '{"foo": "i''m a string from JSON"}'::jsonb;
 (1 row)
 ```
 
-## Creating resources
+## 新增、新建资源      
 
-Right after installation FHIRBase is "empty", it doesn't have any data
-we can operate with. So let's create some resources first.
+FHIRBase安装好之后，库里面是空得，因此我们需要填充一些数据才能进行操作。
 
-Resources are created with **fhir_create** SP which takes four
-arguments:
+通过**fhir_create** 存储过程来新增资源，该存储过程有4个参数:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置项</dd>
 
 <dt>resource_type (varchar)</dt>
-<dd>Type of resource being created, e.g. 'Organization' or 'Patient'</dd>
+<dd>待新增的资源类型比如. 'Organization' or 'Patient'</dd>
 
 <dt>resource_content (jsonb)</dt>
-<dd>Content of resource being created</dd>
+<dd>待新增的资源内容</dd>
 
 <dt>tags (jsonb)</dt>
-<dd>Array of <a href="http://www.hl7.org/implement/standards/fhir/extras.html#tag">FHIR tags</a> for resource</dd>
+<dd>每个资源所对应的 <a href="http://www.hl7.org/implement/standards/fhir/extras.html#tag">FHIR tags</a> 的数组</dd>
 </dl>
 
-**Returns (jsonb):**
-[Bundle](http://www.hl7.org/implement/standards/fhir/extras.html#bundle)
-containing newly created Resource.
+**返回值 (jsonb):**
+[Bundle](http://www.hl7.org/implement/standards/fhir/extras.html#bundle)，其中包含了新增的资源(这里为什么要返回bundle呢？是出于怎么样的考虑)
 
-Following query will create a
+下面的例子会新增一个符合
 [Patient resource](http://www.hl7.org/implement/standards/fhir/patient.html)
-from standard
-[FHIR example](http://www.hl7.org/implement/standards/fhir/patient-example.json.html)
-without any tags:
+标准的患者，数据来自
+[FHIR example](http://www.hl7.org/implement/standards/fhir/patient-example.json.html)，不带任何tag:
 
 ```sql
 SELECT fhir_create(
@@ -131,39 +119,33 @@ SELECT fhir_create(
 [ ... skipped ... ]
 ```
 
-When resource is created, FHIRBase assigns unique identifier to it. We
-need to "remember" (copy-paste) this identifier for later use. Look at
-JSON which `fhir_create` returned. It has two `id`s: the first one (at
-root level) is an ID of generated Bundle. In most cases, we don't need
-this. The second is at path `entry.0.id`, this is ID of newly created
-Patient. Copy-paste this ID somewhere, because we'll need it in the
-next step.
+当新建好了资源之后，FHIRBase会为其分配一个唯一标示符。仔细查看 `fhir_create` 返回的JSON会发现其中包含2个id
+第一个id是所生成的Bundle对应的id，大多数情况下并不关心该id。第二个id的路径为 `entry.0.id`, 也就是新建的Patient的ID，在后续的查询中会用到该ID
 
-You may wonder, why this ID looks like an
-[URL](http://en.wikipedia.org/wiki/Uniform_resource_locator)? That's
-because FHIR describes RESTful Service, and therefore
-[resource identity is an URL](http://www.hl7.org/implement/standards/fhir/managing.html#identity).
+你可能会好奇为什么这个ID长得和
+[URL](http://en.wikipedia.org/wiki/Uniform_resource_locator)一样? 是由于FHIR标准中资源的标识本身就是
+[URL](http://www.hl7.org/implement/standards/fhir/managing.html#identity).
 
-## Reading resources
+##  读取资源
 
-To read latest version of Resource use **fhir_read** SP:
+通过**fhir_read** 存储过程来读取最新版本的资源记录:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置项</dd>
 
 <dt>resource_type (varchar)</dt>
-<dd>Type of resource being created, e.g. 'Organization' or 'Patient'</dd>
+<dd>要读取的资源类型，如 'Organization' or 'Patient'</dd>
 
 <dt>url (jsonb)</dt>
-<dd>Uniform Locator of Resource being read.</dd>
+<dd>待读取的资源URL.</dd>
 
 <dt>RETURNS (jsonb)</dt>
-<dd>Bundle containing found Resource or empty Bundle if no such resource was found.</dd>
+<dd>包含找到的资源的Bundle或者空bundle.</dd>
 </dl>
 
-Use following code to invoke `fhir_read`, just replace `[URL]` with
-Patient's identifier from previous step:
+
+将`[URL]`用上面所得到的患者标识替换掉，使用如下的方式调用 `fhir_read`存储过程:
 
 ```sql
 SELECT fhir_read(
@@ -178,23 +160,20 @@ SELECT fhir_read(
 [ ... skipped ... ]
 ```
 
-## Reading resource data in relational way
+## 以关系型的方式读取资源内容
 
-Instead of invoking **fhir_read** SP, you can `SELECT` resource data
-from `resource` table. In that case you should use
+除了调用**fhir_read** 存储过程之外，你也 可以利用  `SELECT` 从`resource` 表中读取资源内容。这时候需要使用
 [logical ID](http://www.hl7.org/implement/standards/fhir/resources.html#metadata)
-and resource type to find resource among others. It's easy to get
-logical ID from URL:
+和资源类型来定位资源，我们可以从资源的URL获得逻辑标识:
 
 ```
 http://localhost.local/Patient/b1f2890a-0536-4742-9d39-90be5d4637ee
 ^                      ^       ^
-┕ protocol & domain    |       ┕ logical ID
-                       ┕ resource type
+┕ 协议 & 域名    |       ┕ 逻辑标识 ID
+                       ┕ 资源类型
 ```
 
-Replace `[logical ID]` in following query with logical ID of
-previously inserted Patient resource and execute it.
+将下面的`[logical ID]` 用上面获得的患者逻辑标识来替换，执行查询即可。
 
 
 ```sql
@@ -209,19 +188,11 @@ SELECT content FROM resource
 [... skipped ...]
 ```
 
-`resource` table contains latest versions of all resources stored in
-FHIRBase. It must be said that no data is stored in it. Each type of
-resource has it's own table: `patient`, `adversereaction`,
-`encounter`, etc (48 total) where all resource data is actually
-stored. Each of them inherits `resource` table using
-[PostgreSQL Table Inheritance](http://www.postgresql.org/docs/9.4/static/ddl-inherit.html)
-feature. So when you `SELECT ... FROM resource`, PostgreSQL executes
-your query on every inherited table and then union results. Such
-approach might be inefficient, especially on complex queries, and
-that's why it's important to use `WHERE resource_type = '...'`
-predicate. When you specify `resource_type`, PostgreSQL knows exactly
-which inherited table to touch. Alternatively, you can select directly
-from inherited table:
+`resource` 表中包含了FHIRBase中存储的所有资源的最新版本，但其本身并没有存储数据。
+每种类型的资源都存储在自己对应类型的表中，如t: `patient`, `adversereaction`,
+`encounter`,总共有48张表. 利用[PostgreSQL 表继承](http://www.postgresql.org/docs/9.4/static/ddl-inherit.html)的特性，每张表都继承了`resource` 表。
+
+当你执行`SELECT ... FROM resource`, PostgreSQL 实际上是对每个字表进行查询，然后合并查询结果。这种方式似乎不是最搞笑的，特别是一些复杂查询，这也是使用`WHERE resource_type = '...'`的重要性，当指定了 `resource_type`, PostgreSQL 就知道具体到那张字表中进行查询。当然也可以直接对字表进行查询:
 
 ```sql
 SELECT content FROM patient
@@ -234,44 +205,40 @@ SELECT content FROM patient
 [... skipped ...]
 ```
 
-Generally, `SELECT`ing data from `resource` table by logical ID and
-resource type is as fast as `SELECT`ing from inherited table by
-logical ID only.
+一般而言，从父表`resource` 中通过逻辑标识和资源类型 `SELECT`数据 和t从字表中只通过逻辑标识SELECT数据速度一样快。
 
-## Updating resource
 
-To update resource data use **fhir_update** SP:
+## 资源内容的更新
+
+通过**fhir_update** 存储过程来更新资源内容:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置项</dd>
 
 <dt>resource_type (varchar)</dt>
-<dd>Type of resource being altered.</dd>
+<dd>待更新内容的资源类型</dd>
 
 <dt>url (varchar)</dt>
-<dd>URL of resource being altered.</dd>
+<dd>待更新内容的资源URL.</dd>
 
 <dt>version_url (varchar)</dt>
-<dd>URL of latest resource version (for <a href="http://en.wikipedia.org/wiki/Optimistic_concurrency_control">optimistic locking</a>)</dd>
+<dd>待更新内容的资源最新版本的URL (for <a href="http://en.wikipedia.org/wiki/Optimistic_concurrency_control">optimistic locking</a>)</dd>
 
 <dt>new_resource (jsonb)</dt>
-<dd>New resource content.</dd>
+<dd>新的资源内容</dd>
 
 <dt>tags (jsonb)</dt>
-<dd>New set of tags to attach to resource.</dd>
+<dd>新的tag集合.</dd>
 
 <dt>RETURNS (jsonb)</dt>
-<dd>Bundle containing new version of resource.</dd>
+<dd>包含了已完成内容更新的新版本资源的Bundle </dd>
 </dl>
 
-Notice the `version_url` parameter, which is used for
-[Optimistic Locking](http://en.wikipedia.org/wiki/Optimistic_concurrency_control)
-during updates. Generally that means you have to read latest version
-of resource before performing update. If somebody performed concurrent
-update just before you, your update will fail.
+需要注意的是`version_url` 参数，在更新操作中用于[Optimistic Locking](http://en.wikipedia.org/wiki/Optimistic_concurrency_control)
+一般而言，在更新之前，必须获取资源的最新版本。如果其他人在你之前同时进行了更新，你得更新操作将会失败
 
-To read latest version of resource use already discussed **fhir_read** SP:
+通过之前介绍的**fhir_read** 存储过程来读取该资源的最新版本:
 
 ```sql
 SELECT fhir_read(
@@ -287,12 +254,10 @@ SELECT fhir_read(
 [... skipped ...]
 ```
 
-You'll find version URL at path `entry.0.link.href` of fhir_read
-result, in our example it's
+ fhir_read查询结果中版本URL的路径为`entry.0.link.href`上面的例子中也就是
 `http://localhost.local/Patient/b1f2890a-0536-4742-9d39-90be5d4637ee/_history/287cc966-8cac-4f7d-82a1-51d55a9f919e`.
 
-Now let's invoke `fhir_update` with version URL we just received and
-change Patient.text value:
+然后调用`fhir_update`，将Patient.text 替换为:
 
 ```sql
 SELECT fhir_update('{"base": "http://localhost.local"}'::jsonb,
@@ -310,34 +275,34 @@ SELECT fhir_update('{"base": "http://localhost.local"}'::jsonb,
 [... skipped ...]
 ```
 
-If version URL you passed to `fhir_update` isn't latest (optimistic locking has failed), you'll receive error message:
+如果`fhir_update` 中版本URL的参数值不是最新的，将会得到如下错误信息:
 
 ```
 ERROR:  Wrong version_id 43d7c2cf-a1b5-4602-b9a2-ec55d1a2dda8. Current is abb33ccc-bb5a-4875-af43-9b3bba62a95c
 ```
 
-## Reading previous versions of resource
+## 读取之前版本的资源内容
 
-To receive all versions of specific resource use **fhir_history** SP:
+通过 **fhir_history** 存储过程可以读取某个资源所有的版本记录:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置项</dd>
 
 <dt>resource_type (varchar)</dt>
-<dd>Type of resource.</dd>
+<dd>资源类型.</dd>
 
 <dt>url (varchar)</dt>
-<dd>URL of resource.</dd>
+<dd>资源的URL</dd>
 
 <dt>options (jsonb)</dt>
-<dd>Additional options as described in <a href="http://www.hl7.org/implement/standards/fhir/http.html#history">FHIR Standard for <em>history</em> RESTful action</a>. Not implemented for now.</dd>
+<dd> <a href="http://www.hl7.org/implement/standards/fhir/http.html#history">FHIR Standard for <em>history</em> RESTful action</a>.中规定的其他参数，暂未实现 .</dd>
 
 <dt>RETURNS (jsonb)</dt>
-<dd>Bundle containing all versions of resource.</dd>
+<dd>包含了所有版本资源内容的Bundle.</dd>
 </dl>
 
-Invoking **fhir_history** is quite straightforward:
+调用**fhir_history** 存储过程:
 
 ```sql
 SELECT fhir_history(
@@ -351,20 +316,20 @@ SELECT fhir_history(
 [... skipped ...]
 ```
 
-Also there is a **fhir_vread** SP to read single version of some resource:
+通过 **fhir_vread** 存储过程来读取某个特殊版本的资源内容:
 
 <dl>
 <dt>cfg (jsonb)</dt>
-<dd>Confguration data</dd>
+<dd>配置项</dd>
 
 <dt>resource_type (varchar)</dt>
-<dd>Type of resource.</dd>
+<dd>资源类型.</dd>
 
 <dt>version_url (varchar)</dt>
-<dd>URL of resource version being read.</dd>
+<dd>待读取的资源版本url.</dd>
 
 <dt>RETURNS (jsonb)</dt>
-<dd>Bundle containing single version of resource.</dd>
+<dd>包含了单个版本资源内容的Bundle </dd>
 </dl>
 
 ```sql
@@ -379,23 +344,20 @@ SELECT fhir_vread(
 [... skipped ...]
 ```
 
-## Searching Resources
+##  查询资源
 
-[Search](http://www.hl7.org/implement/standards/fhir/search.html) is
-the most tricky part of FHIR Standard. FHIRBase implements most of
-Search features:
+[Search](http://www.hl7.org/implement/standards/fhir/search.html)是FHIR Standard中最复杂的部分. FHIRBase中实现了大部分查询功能:
 
-* simple search
-* full-text search
-* search by chainged parameters
-* search by tag
-* pagination and sorting
-* including other resources in search results
+*  单一查询
+* 全文查询
+* 根据链式变量来查询search by chainged parameters
+* 根据tag来查询search by tag
+* 分页和排序pagination and sorting
+* 查询结果中包含其他资源including other resources in search results
 
-We'll demonstrate how to perform simple search and will leave other
-cases for separate article.
 
-Search is performed with **fhir_search** SP:
+这里演示如何进行简单查询，其他情况在单独成文讨论
+Search 是通过**fhir_search** SP实现的:
 
 <dl>
 <dt>cfg (jsonb)</dt>
@@ -411,7 +373,7 @@ Search is performed with **fhir_search** SP:
 <dd>Bundle containing found resources.</dd>
 </dl>
 
-Let's start with searching for all patients with name containing "Jim":
+查询名字中包含"Jim"的所有患者:
 
 ```sql
 SELECT fhir_search(
@@ -426,7 +388,7 @@ SELECT fhir_search(
 "resourceType": "Bundle", "totalResults": 1}
 ```
 
-Search by MRN identifier:
+通过MRN identifier来查询:
 
 ```sql
 SELECT fhir_search(
@@ -441,7 +403,7 @@ SELECT fhir_search(
 "resourceType": "Bundle", "totalResults": 1}
 ```
 
-Search by gender:
+通过性别来查询:
 
 ```sql
 SELECT fhir_search(
@@ -456,7 +418,7 @@ SELECT fhir_search(
 "resourceType": "Bundle", "totalResults": 1}
 ```
 
-Combining several conditions:
+多个查询条件的组合 :
 
 ```sql
 SELECT fhir_search(
@@ -471,9 +433,9 @@ SELECT fhir_search(
 "resourceType": "Bundle", "totalResults": 1}
 ```
 
-## Deleting resource
+## 删除资源
 
-To delete resource, use **fhir_delete** SP:
+通过 **fhir_delete**来实现删除操作:
 
 <dl>
 <dt>cfg (jsonb)</dt>
@@ -503,7 +465,7 @@ SELECT fhir_delete(
 "resourceType": "Bundle", "totalResults": 1}
 ```
 
-NB: History of resource is also deleted:
+NB: History of resource is also deleted(在FHIR标准中，删除操作其实是更新操作，新增一个版本的资源，并将其标记为已删除，这时候查询是查不到的，但是history操作是能罗列出的，不应该是0):
 
 ```sql
 SELECT fhir_history(
