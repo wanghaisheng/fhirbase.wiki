@@ -1,3 +1,4 @@
+[原文链接](http://www.postgresql.org/docs/9.4/static/functions-json.html)       
 9.15. JSON 函数和操作符
 
 Table 9-39显示了可以用于JSON （参阅Section 8.14）数据的操作符。
